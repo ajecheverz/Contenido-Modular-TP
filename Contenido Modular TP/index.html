@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestor de Base de Datos - Contenido Modular (INFOP)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            infop: {
+              blue: '#1B365D',
+              dark: '#0F223D',
+              gold: '#D99B26',
+              light: '#F0F4F8'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Estilos de pegado con formato de destino INFOP */
+    #richPasteBox:empty:before {
+      content: attr(data-placeholder);
+      color: #94a3b8;
+      pointer-events: none;
+      display: block;
+    }
+    #richPasteBox table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      margin: 4px 0;
+    }
+    #richPasteBox td, #richPasteBox th {
+      border: 1px solid #cbd5e1;
+      padding: 6px 10px;
+      vertical-align: top;
+      color: #1e293b;
+    }
+    #richPasteBox p, #richPasteBox div, #richPasteBox li {
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #1e293b;
+      margin: 2px 0;
+    }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; }
+      .print-container { box-shadow: none !important; border: none !important; padding: 0 !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col">
+
+  <!-- Barra Superior -->
+  <header class="bg-infop-blue text-white shadow-md no-print sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-white/10 border border-white/20 flex items-center justify-center font-bold text-infop-gold text-lg shrink-0">
+          DB
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight">Base de Datos: Contenido Modular</h1>
+            <span class="hidden sm:inline-block text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-infop-gold/20 text-infop-gold border border-infop-gold/30">INFOP • 3FN</span>
+          </div>
+          <p class="text-xs text-slate-300 hidden md:block">Estructura Relacional de Módulos, Contenidos y Carga Horaria por Curso</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="openImportModal('paste')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-infop-gold text-slate-950 hover:bg-amber-400 transition flex items-center gap-1.5 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+          <span>Pegar / Escanear</span>
+        </button>
+        <button onclick="openCourseModal()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+          <span>Nuevo Curso</span>
+        </button>
+        <button onclick="resetToDefault()" title="Restaurar ejemplo original del PDF Barbero" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-white/5 hover:bg-white/15 text-slate-200 border border-white/10 transition">
+          Restaurar Ejemplo
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Selector de Curso y Navegación -->
+  <div class="bg-white border-b border-slate-200 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <label for="courseSelector" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Curso Activo:</label>
+        <select id="courseSelector" onchange="selectCourse(this.value)" class="text-sm font-semibold text-infop-blue bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-infop-blue/30">
+        </select>
+        <button onclick="editCurrentCourse()" class="text-xs text-slate-600 hover:text-infop-blue px-2.5 py-1.5 rounded-md hover:bg-slate-100 border border-slate-200 transition">
+          Editar Encabezado
+        </button>
+        <button id="deleteCourseBtn" onclick="deleteCurrentCourse()" class="text-xs text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-md border border-rose-200 transition hidden">
+          Eliminar Curso
+        </button>
+      </div>
+
+      <!-- Pestañas -->
+      <nav class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg self-start md:self-auto">
+        <button id="tab-tabla" onclick="switchTab('tabla')" class="tab-btn px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-infop-blue shadow-sm transition">
+          IV. Tabla Contenido Modular
+        </button>
+        <button id="tab-esquema" onclick="switchTab('esquema')" class="tab-btn px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
+          Esquema BD &amp; SQL
+        </button>
+        <button id="tab-exportar" onclick="switchTab('exportar')" class="tab-btn px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">
+          Exportar Datos
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Contenido Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- VISTA 1: TABLA CONTENIDO MODULAR -->
+    <section id="view-tabla" class="space-y-5">
+      <!-- Tarjetas Resumen -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 no-print">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Código Calificación</div>
+          <div id="kpi-codigo" class="text-lg font-bold font-mono text-infop-blue mt-1">C: 5141002</div>
+          <div id="kpi-grupo" class="text-xs text-slate-500 mt-0.5 truncate">Grupo: Peluqueros</div>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Módulos Formativos</div>
+          <div id="kpi-modulos" class="text-lg font-bold text-slate-800 mt-1">4 Módulos</div>
+          <div id="kpi-subtemas" class="text-xs text-slate-500 mt-0.5">13 Contenidos / Subtemas</div>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Horas Modulares + Práctica</div>
+          <div class="text-lg font-bold font-mono text-slate-800 mt-1">
+            <span id="kpi-horas-mod">260:00</span> <span class="text-xs font-normal text-slate-400">+</span> <span id="kpi-horas-pp" class="text-amber-600">60:00</span>
+          </div>
+          <div class="text-xs text-slate-500 mt-0.5">Formación + Práctica Productiva</div>
+        </div>
+        <div class="bg-infop-blue text-white p-4 rounded-xl shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-infop-gold">Tiempo Total Formación</div>
+          <div id="kpi-horas-total" class="text-2xl font-bold font-mono mt-0.5">320:00</div>
+          <div class="text-xs text-slate-300 mt-0.5">Horas Totales del Currículo</div>
+        </div>
+      </div>
+
+      <!-- Contenedor Tabla Oficial INFOP -->
+      <div class="bg-white rounded-xl border border-slate-300 shadow-sm overflow-hidden print-container">
+        <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 text-[11px] font-bold bg-infop-blue text-white rounded">IV</span>
+              <h2 class="font-bold text-base text-infop-blue tracking-wide uppercase">CONTENIDO MODULAR</h2>
+            </div>
+            <p id="table-course-subtitle" class="text-xs text-slate-600 mt-1">
+              Ocupación: <strong class="text-slate-800">BARBERO</strong> • Código: <span class="font-mono">C: 5141002</span> • Sector: Comercio y Servicios
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button onclick="openImportModal('paste')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 transition flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+              Pegar / Escanear
+            </button>
+            <button onclick="openModuleModal()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-infop-blue text-white hover:bg-infop-dark transition flex items-center gap-1.5 shadow-sm">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+              Agregar Módulo
+            </button>
+            <button onclick="window.print()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+              Imprimir / PDF
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabla Estructurada -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-infop-blue text-white text-xs uppercase tracking-wider">
+                <th class="py-3 px-4 w-28 border-r border-white/15 font-bold">MÓDULOS</th>
+                <th class="py-3 px-4 border-r border-white/15 font-bold">CONTENIDO / UNIDADES DE COMPETENCIA</th>
+                <th class="py-3 px-4 w-36 text-right border-r border-white/15 font-bold">TIEMPO HORAS</th>
+                <th class="py-3 px-4 w-32 text-center no-print font-bold">ACCIONES</th>
+              </tr>
+            </thead>
+            <tbody id="modularTableBody" class="divide-y divide-slate-200 text-sm">
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Nota de Operación -->
+      <div class="bg-blue-50/70 border border-blue-200 rounded-lg px-4 py-3 text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-2 no-print">
+        <div>
+          <strong class="text-infop-blue">Tip:</strong> Puedes pegar directamente con <kbd class="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[11px]">Ctrl + V</kbd> desde Word, PDF o Excel usando <strong>Pegar / Escanear</strong>, o hacer clic sobre las horas para editarlas en línea.
+        </div>
+        <span class="font-mono text-[11px] text-slate-500">Guardado automático local</span>
+      </div>
+    </section>
+
+    <!-- VISTA 2: ESQUEMA RELACIONAL Y SQL -->
+    <section id="view-esquema" class="hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-infop-blue">Modelo Relacional Normalizado (3FN) — Tabla IV. Contenido Modular</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Arquitectura de 3 entidades diseñada para almacenar múltiples cursos INFOP sin redundancia ni anomalías de actualización.</p>
+          </div>
+          <span class="text-xs font-mono px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 self-start">3 Tablas • Integridad Referencial</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+          <div class="border-2 border-infop-blue rounded-xl overflow-hidden bg-white shadow-sm">
+            <div class="bg-infop-blue text-white px-4 py-2.5 flex items-center justify-between">
+              <span class="font-mono font-bold text-xs">1. cursos</span>
+              <span class="text-[10px] bg-white/20 px-1.5 py-0.5 rounded">Entidad Padre</span>
+            </div>
+            <div class="p-3.5 font-mono text-xs space-y-1.5">
+              <div class="flex justify-between text-amber-700 font-semibold"><span>🔑 curso_id</span><span>INT PK</span></div>
+              <div class="flex justify-between"><span>codigo_calificacion</span><span class="text-slate-400">VARCHAR(20) UQ</span></div>
+              <div class="flex justify-between"><span>nombre_ocupacion</span><span class="text-slate-400">VARCHAR(150)</span></div>
+              <div class="flex justify-between"><span>sector</span><span class="text-slate-400">VARCHAR(100)</span></div>
+              <div class="flex justify-between"><span>grupo_primario</span><span class="text-slate-400">VARCHAR(100)</span></div>
+              <div class="flex justify-between"><span>horas_practica_prod</span><span class="text-slate-400">DECIMAL(6,2)</span></div>
+              <div class="flex justify-between text-slate-500"><span>fecha_edicion</span><span>VARCHAR(50)</span></div>
+            </div>
+          </div>
+
+          <div class="border-2 border-slate-700 rounded-xl overflow-hidden bg-white shadow-sm">
+            <div class="bg-slate-800 text-white px-4 py-2.5 flex items-center justify-between">
+              <span class="font-mono font-bold text-xs">2. modulos</span>
+              <span class="text-[10px] bg-white/20 px-1.5 py-0.5 rounded">1 : N con cursos</span>
+            </div>
+            <div class="p-3.5 font-mono text-xs space-y-1.5">
+              <div class="flex justify-between text-amber-700 font-semibold"><span>🔑 modulo_id</span><span>INT PK</span></div>
+              <div class="flex justify-between text-blue-700 font-semibold"><span>🔗 curso_id</span><span>INT FK</span></div>
+              <div class="flex justify-between"><span>codigo_modulo</span><span class="text-slate-400">VARCHAR(15)</span></div>
+              <div class="flex justify-between"><span>titulo_modulo</span><span class="text-slate-400">VARCHAR(255)</span></div>
+              <div class="flex justify-between"><span>orden_secuencia</span><span class="text-slate-400">INT</span></div>
+              <div class="pt-1.5 border-t border-slate-100 text-[11px] text-emerald-700 font-sans">
+                * El total de horas del módulo se calcula dinámicamente con <code>SUM(horas)</code>.
+              </div>
+            </div>
+          </div>
+
+          <div class="border-2 border-amber-500 rounded-xl overflow-hidden bg-white shadow-sm">
+            <div class="bg-amber-600 text-white px-4 py-2.5 flex items-center justify-between">
+              <span class="font-mono font-bold text-xs">3. subtemas_modulares</span>
+              <span class="text-[10px] bg-white/20 px-1.5 py-0.5 rounded">1 : N con modulos</span>
+            </div>
+            <div class="p-3.5 font-mono text-xs space-y-1.5">
+              <div class="flex justify-between text-amber-700 font-semibold"><span>🔑 subtema_id</span><span>INT PK</span></div>
+              <div class="flex justify-between text-blue-700 font-semibold"><span>🔗 modulo_id</span><span>INT FK</span></div>
+              <div class="flex justify-between"><span>descripcion_contenido</span><span class="text-slate-400">TEXT</span></div>
+              <div class="flex justify-between"><span>horas</span><span class="text-slate-400">DECIMAL(6,2)</span></div>
+              <div class="flex justify-between"><span>orden_item</span><span class="text-slate-400">INT</span></div>
+              <div class="pt-1.5 border-t border-slate-100 text-[11px] text-slate-500 font-sans">
+                * Representa cada línea desglosada y su carga horaria individual.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Generador DDL + DML -->
+      <div class="bg-slate-900 text-slate-100 rounded-xl overflow-hidden shadow-md border border-slate-800">
+        <div class="px-5 py-3.5 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="text-xs font-bold uppercase tracking-wider text-infop-gold">Script SQL Generado (DDL + INSERT del Curso Activo)</span>
+            <select id="sqlDialect" onchange="renderSqlScript()" class="bg-slate-800 text-xs text-white border border-slate-700 rounded px-2.5 py-1 font-mono">
+              <option value="postgresql">PostgreSQL</option>
+              <option value="mysql">MySQL / MariaDB</option>
+              <option value="sqlite">SQLite</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="copySqlToClipboard()" class="px-3 py-1.5 text-xs font-semibold rounded bg-infop-blue hover:bg-blue-800 text-white transition">
+              Copiar SQL
+            </button>
+            <button onclick="downloadFile('sql')" class="px-3 py-1.5 text-xs font-semibold rounded bg-emerald-600 hover:bg-emerald-500 text-white transition">
+              Descargar .SQL
+            </button>
+          </div>
+        </div>
+        <pre id="sqlOutput" class="p-5 text-xs font-mono text-emerald-300 overflow-x-auto max-h-[460px] leading-relaxed"></pre>
+      </div>
+    </section>
+
+    <!-- VISTA 3: EXPORTAR DATOS -->
+    <section id="view-exportar" class="hidden">
+      <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm max-w-3xl mx-auto space-y-5">
+        <div>
+          <h2 class="text-base font-bold text-infop-blue">Exportar Contenido Modular del Curso Activo</h2>
+          <p class="text-xs text-slate-500 mt-1">Descarga la estructura de la tabla IV en el formato que necesites para hojas de cálculo, respaldos o integración con sistemas.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="p-4 rounded-xl border border-slate-200 hover:border-infop-blue transition flex flex-col justify-between bg-slate-50/50">
+            <div>
+              <div class="text-xs font-bold text-emerald-700 uppercase">Excel / Hojas de Cálculo</div>
+              <h3 class="font-bold text-sm text-slate-800 mt-1">Archivo CSV</h3>
+              <p class="text-xs text-slate-500 mt-1">Tabla plana con código de módulo, título, contenido desglosado, horas y totales.</p>
+            </div>
+            <button onclick="downloadFile('csv')" class="mt-4 w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+              Descargar .CSV
+            </button>
+          </div>
+
+          <div class="p-4 rounded-xl border border-slate-200 hover:border-infop-blue transition flex flex-col justify-between bg-slate-50/50">
+            <div>
+              <div class="text-xs font-bold text-infop-blue uppercase">Base de Datos Relacional</div>
+              <h3 class="font-bold text-sm text-slate-800 mt-1">Script SQL (.sql)</h3>
+              <p class="text-xs text-slate-500 mt-1">Tablas normalizadas <code>CREATE TABLE</code> + registros <code>INSERT INTO</code> listos para ejecutar.</p>
+            </div>
+            <button onclick="downloadFile('sql')" class="mt-4 w-full py-2 px-3 rounded-lg bg-infop-blue hover:bg-infop-dark text-white text-xs font-semibold transition">
+              Descargar .SQL
+            </button>
+          </div>
+
+          <div class="p-4 rounded-xl border border-slate-200 hover:border-infop-blue transition flex flex-col justify-between bg-slate-50/50">
+            <div>
+              <div class="text-xs font-bold text-amber-700 uppercase">Respaldo / API Web</div>
+              <h3 class="font-bold text-sm text-slate-800 mt-1">Estructura JSON</h3>
+              <p class="text-xs text-slate-500 mt-1">Objeto jerárquico completo del curso y sus módulos para respaldo o intercambio.</p>
+            </div>
+            <button onclick="downloadFile('json')" class="mt-4 w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition">
+              Descargar .JSON
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: IMPORTAR POR COPY/PASTE (MANTENIENDO FORMATO DE DESTINO) O ESCANEO OCR -->
+  <div id="importModal" class="fixed inset-0 bg-slate-900/65 backdrop-blur-xs hidden items-center justify-center z-50 p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-5xl w-full overflow-hidden border border-slate-200 flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 bg-infop-blue text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-bold text-sm sm:text-base">Capturar Contenido Modular (Pegar con Formato de Destino o Escaneo OCR)</h3>
+          <p class="text-xs text-slate-300">Pega directamente desde Word, PDF o Excel conservando el formato de la tabla INFOP, o escanea una imagen/PDF.</p>
+        </div>
+        <button onclick="closeModal('importModal')" class="text-white/80 hover:text-white text-xl leading-none px-2">&times;</button>
+      </div>
+
+      <!-- Selector de Método -->
+      <div class="px-5 pt-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex gap-2">
+          <button id="impTab-paste" onclick="switchImportMethod('paste')" class="px-4 py-2 text-xs font-bold rounded-t-lg border-t border-x border-slate-200 bg-white text-infop-blue -mb-px">
+            1. Pegar Texto / Tabla (Copy &amp; Paste)
+          </button>
+          <button id="impTab-scan" onclick="switchImportMethod('scan')" class="px-4 py-2 text-xs font-bold rounded-t-lg text-slate-600 hover:text-slate-900">
+            2. Escanear Imagen o PDF (OCR)
+          </button>
+        </div>
+        <div class="flex items-center gap-2 pb-2 sm:pb-0">
+          <button type="button" onclick="loadSamplePasteText()" class="text-[11px] font-semibold text-infop-blue hover:underline">
+            Cargar ejemplo de prueba
+          </button>
+          <span class="text-slate-300">|</span>
+          <button type="button" onclick="clearImportWorkspace()" class="text-[11px] font-semibold text-rose-600 hover:underline">
+            Limpiar
+          </button>
+        </div>
+      </div>
+
+      <!-- Cuerpo del Modal -->
+      <div class="p-5 overflow-y-auto space-y-5 flex-1">
+        <!-- MÉTODO A: COPY / PASTE ENRIQUECIDO -->
+        <div id="importPane-paste" class="space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-600">
+              Área de Pegado Directo (Mantiene estructura de filas, columnas y horas de destino):
+            </label>
+            <button type="button" onclick="parsePasteBoxContent()" class="px-3.5 py-1.5 rounded-lg bg-infop-blue text-white text-xs font-semibold hover:bg-infop-dark transition self-start sm:self-auto">
+              Procesar Contenido Pegado
+            </button>
+          </div>
+          <div
+            id="richPasteBox"
+            contenteditable="true"
+            onpaste="handleFormattedPaste(event)"
+            oninput="debounceParsePaste()"
+            data-placeholder="Haz clic aquí y presiona Ctrl + V (o Cmd + V) para pegar la tabla o lista de módulos desde Word, PDF o Excel..."
+            class="w-full min-h-[150px] max-h-[240px] overflow-y-auto border-2 border-dashed border-infop-blue/40 focus:border-infop-blue rounded-xl p-4 bg-slate-50/60 focus:bg-white focus:outline-none transition"
+          ></div>
+        </div>
+
+        <!-- MÉTODO B: ESCANEO OCR (IMAGEN / PDF) -->
+        <div id="importPane-scan" class="hidden space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="border-2 border-dashed border-slate-300 rounded-xl p-4 bg-slate-50 flex flex-col justify-between gap-3">
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Seleccionar Imagen o PDF Escaneado</label>
+                <p class="text-xs text-slate-500 mb-3">Soporta JPG, PNG, WebP, captura de cámara o archivo PDF de diseño curricular.</p>
+                <input id="ocrFileInput" type="file" accept="image/*,application/pdf" capture="environment" onchange="handleOcrFileSelect(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-infop-blue file:text-white hover:file:bg-infop-dark cursor-pointer" />
+              </div>
+
+              <div id="pdfPageSelectorBox" class="hidden flex items-center gap-2 pt-2 border-t border-slate-200">
+                <label for="pdfPageNumber" class="text-xs font-semibold text-slate-700">Página del PDF a escanear:</label>
+                <input id="pdfPageNumber" type="number" min="1" value="1" class="w-20 border border-slate-300 rounded px-2 py-1 text-xs font-mono" />
+              </div>
+
+              <button type="button" id="runOcrBtn" onclick="runOcrScan()" disabled class="w-full py-2 px-4 rounded-lg bg-infop-gold text-slate-950 font-bold text-xs disabled:opacity-40 hover:bg-amber-400 transition">
+                Iniciar Escaneo OCR (Español)
+              </button>
+
+              <div id="ocrProgressWrap" class="hidden space-y-1">
+                <div class="flex justify-between text-[11px] font-semibold text-slate-600">
+                  <span id="ocrStatusText">Inicializando motor OCR...</span>
+                  <span id="ocrPercentText" class="font-mono">0%</span>
+                </div>
+                <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                  <div id="ocrProgressBar" class="bg-infop-blue h-2 transition-all duration-200" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="border border-slate-200 rounded-xl p-3 bg-slate-900 flex items-center justify-center min-h-[180px] max-h-[240px] overflow-hidden">
+              <img id="ocrPreviewImg" alt="Vista previa" class="hidden max-h-[215px] object-contain rounded" />
+              <canvas id="ocrPdfCanvas" class="hidden max-h-[215px] object-contain rounded"></canvas>
+              <span id="ocrPreviewPlaceholder" class="text-xs text-slate-400 text-center px-4">Vista previa del documento o fotografía a escanear</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- VISTA PREVIA EN FORMATO DE DESTINO INFOP -->
+        <div class="border-t border-slate-200 pt-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-infop-blue">Vista Previa en Formato Oficial de Destino (Editable antes de guardar)</h4>
+              <p class="text-[11px] text-slate-500">Verifica o ajusta cualquier código, título, contenido u hora directamente sobre la tabla de destino.</p>
+            </div>
+            <button type="button" onclick="addPreviewModule()" class="px-2.5 py-1 text-xs font-semibold rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 self-start sm:self-auto">
+              + Módulo en Vista Previa
+            </button>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-300 rounded-xl">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-infop-blue text-white text-[11px] uppercase tracking-wider">
+                  <th class="py-2.5 px-3 w-28 border-r border-white/15">MÓDULOS</th>
+                  <th class="py-2.5 px-3 border-r border-white/15">CONTENIDO / SUBTEMAS</th>
+                  <th class="py-2.5 px-3 w-32 text-right border-r border-white/15">TIEMPO HORAS</th>
+                  <th class="py-2.5 px-3 w-20 text-center">QUITAR</th>
+                </tr>
+              </thead>
+              <tbody id="importPreviewBody" class="divide-y divide-slate-200 text-xs">
+                <tr>
+                  <td colspan="4" class="py-8 text-center text-slate-400">
+                    Pega contenido arriba o escanea un archivo para visualizar la tabla formateada aquí.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Destino de Guardado -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Destino de los Datos</label>
+              <select id="importTargetMode" onchange="toggleNewCourseImportFields()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-white">
+                <option value="append">Agregar al curso activo actual</option>
+                <option value="replace">Reemplazar módulos del curso activo</option>
+                <option value="new">Crear un curso nuevo con estos módulos</option>
+              </select>
+            </div>
+            <div id="importNewCourseFields" class="hidden md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Nombre del Nuevo Curso</label>
+                <input id="importNewCourseName" type="text" placeholder="Ej. ELECTRICIDAD RESIDENCIAL" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Código Calificación</label>
+                <input id="importNewCourseCode" type="text" placeholder="Ej. C: 7411001" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono bg-white" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pie del Modal -->
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+        <span id="importSummaryBadge" class="text-xs font-medium text-slate-600">0 módulos listos para importar</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeModal('importModal')" class="px-4 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100">
+            Cancelar
+          </button>
+          <button type="button" id="confirmImportBtn" onclick="commitImportedData()" disabled class="px-4 py-2 text-xs font-bold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 transition shadow-sm">
+            Guardar en Base de Datos
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AGREGAR / EDITAR MÓDULO -->
+  <div id="moduleModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-infop-blue text-white flex items-center justify-between">
+        <h3 id="moduleModalTitle" class="font-bold text-sm">Nuevo Módulo Formativo</h3>
+        <button onclick="closeModal('moduleModal')" class="text-white/80 hover:text-white text-lg leading-none">&times;</button>
+      </div>
+      <form id="moduleForm" onsubmit="saveModuleForm(event)" class="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+        <input type="hidden" id="editModuleId" />
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Código Módulo *</label>
+            <input type="text" id="modCode" required placeholder="Ej. M-05" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono uppercase focus:ring-2 focus:ring-infop-blue/30 focus:outline-none" />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Título del Módulo *</label>
+            <input type="text" id="modTitle" required placeholder="Ej. BIOSEGURIDAD Y ESTERILIZACIÓN AVANZADA" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm uppercase focus:ring-2 focus:ring-infop-blue/30 focus:outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-semibold text-slate-700">Contenidos / Subtemas y Horas Asignadas *</label>
+            <button type="button" onclick="addSubtopicField()" class="text-xs font-semibold text-infop-blue hover:underline flex items-center gap-1">
+              + Añadir línea de contenido
+            </button>
+          </div>
+          <div id="subtopicsContainer" class="space-y-2"></div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex items-center justify-between">
+          <div class="text-xs text-slate-500">
+            Total calculado del módulo: <strong id="modalTotalHoursPreview" class="font-mono text-infop-blue text-sm">0:00</strong> hrs
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeModal('moduleModal')" class="px-4 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50">Cancelar</button>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-lg bg-infop-blue text-white hover:bg-infop-dark">Guardar Módulo</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CREAR / EDITAR CURSO -->
+  <div id="courseModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-infop-blue text-white flex items-center justify-between">
+        <h3 id="courseModalTitle" class="font-bold text-sm">Nuevo Curso Modular</h3>
+        <button onclick="closeModal('courseModal')" class="text-white/80 hover:text-white text-lg leading-none">&times;</button>
+      </div>
+      <form onsubmit="saveCourseForm(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="editCourseId" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Código Calificación *</label>
+            <input type="text" id="courseCode" required placeholder="C: 5141002" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Horas Práctica Productiva *</label>
+            <input type="number" step="0.5" min="0" id="coursePP" required value="60" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre de la Ocupación / Curso *</label>
+          <input type="text" id="courseName" required placeholder="Ej. BARBERO" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm uppercase" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Sector</label>
+            <input type="text" id="courseSector" placeholder="Comercio y Servicios" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Grupo Primario</label>
+            <input type="text" id="courseGroup" placeholder="Peluqueros" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('courseModal')" class="px-4 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-lg bg-infop-blue text-white hover:bg-infop-dark">Guardar Curso</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast de Notificación -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    const STORAGE_KEY = 'infop_contenido_modular_db_v2';
+
+    const DEFAULT_DB = {
+      activeCourseId: 1,
+      courses: [
+        {
+          id: 1,
+          codigo: 'C: 5141002',
+          nombre: 'BARBERO',
+          sector: 'Comercio y Servicios',
+          grupoPrimario: 'Peluqueros',
+          edicion: '3ra. Edición, Tegucigalpa, INFOP, Mayo 2014',
+          practicaProductiva: 60,
+          modulos: [
+            {
+              id: 101,
+              codigo: 'M-01',
+              titulo: 'ACONDICIONAMIENTO DEL SALÓN DE BARBERÍA',
+              subtemas: [
+                { id: 1001, texto: 'Preparación de equipo de trabajo, asegurando su funcionamiento.', horas: 5 },
+                { id: 1002, texto: 'Preparación herramientas de trabajo afilando y ajustando para asegurar su funcionamiento.', horas: 3 },
+                { id: 1003, texto: 'Clasificación del material y accesorios para asegurar la calidad en el servicio.', horas: 2 }
+              ]
+            },
+            {
+              id: 102,
+              codigo: 'M-02',
+              titulo: 'CORTE Y CUIDADOS DE CABELLO',
+              subtemas: [
+                { id: 1004, texto: 'Atención a la persona-cliente para satisfacer sus expectativas y demanda del servicio', horas: 10 },
+                { id: 1005, texto: 'Diagnóstico del cabello / Identificar tipo de cabello y cuidados que requiere el cliente', horas: 15 },
+                { id: 1006, texto: 'Cortar cabello masculino asegurando presentación y calidad en el servicio', horas: 130 },
+                { id: 1007, texto: 'Aplicación de diferentes tipos de tintes en el cabello.', horas: 20 }
+              ]
+            },
+            {
+              id: 103,
+              codigo: 'M-03',
+              titulo: 'RASURADO Y ARREGLO DE BARBA Y BIGOTE',
+              subtemas: [
+                { id: 1008, texto: 'Rebaja y rasura barba y bigote logrando presentación y estética en la persona-cliente', horas: 40 },
+                { id: 1009, texto: 'Cuidados faciales / Aplicación mascarilla logrando la revitalización de la piel del rostro', horas: 15 }
+              ]
+            },
+            {
+              id: 104,
+              codigo: 'M-04',
+              titulo: 'PLANIFICACIÓN E IMPLEMENTACIÓN DE UNA MICRO-EMPRESA, DEFINIENDO COSTOS E INVERSIONES.',
+              subtemas: [
+                { id: 1010, texto: 'Preparación de presupuestos considerando precios de mercado y calidad en el servicio (Fundamentos).', horas: 4 },
+                { id: 1011, texto: 'Preparación de presupuestos considerando precios de mercado y calidad en el servicio (Costos y ventas).', horas: 16 }
+              ]
+            }
+          ]
+        }
+      ]
+    };
+
+    let db = loadDB();
+    let stagedImport = {
+      meta: { nombre: '', codigo: '', sector: '', grupoPrimario: '', practicaProductiva: null },
+      modulos: []
+    };
+    let pasteDebounceTimer = null;
+    let selectedOcrFile = null;
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.courses) && parsed.courses.length > 0) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.error('Error cargando almacenamiento local:', e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_DB));
+    }
+
+    function saveDB() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    }
+
+    function getActiveCourse() {
+      return db.courses.find(c => c.id === db.activeCourseId) || db.courses[0];
+    }
+
+    function formatHours(num) {
+      const val = Number(num) || 0;
+      const whole = Math.floor(val);
+      const mins = Math.round((val - whole) * 60);
+      return `${whole}:${mins.toString().padStart(2, '0')}`;
+    }
+
+    function parseHourToken(str) {
+      if (!str) return null;
+      const clean = String(str).trim();
+      const hm = clean.match(/^(\d{1,4})\s*:\s*(\d{2})$/);
+      if (hm) {
+        return parseInt(hm[1], 10) + parseInt(hm[2], 10) / 60;
+      }
+      const num = clean.match(/^(\d+(?:[.,]\d+)?)\s*(?:hrs?|horas?|h)?$/i);
+      if (num) {
+        return parseFloat(num[1].replace(',', '.'));
+      }
+      return null;
+    }
+
+    function escapeHtml(text) {
+      return String(text ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      setTimeout(() => el.classList.add('opacity-0'), 2600);
+    }
+
+    // ================= RENDERIZADO PRINCIPAL =================
+    function renderAll() {
+      const course = getActiveCourse();
+      if (!course) return;
+
+      // Selector de cursos
+      const sel = document.getElementById('courseSelector');
+      sel.innerHTML = db.courses.map(c =>
+        `<option value="${c.id}" ${c.id === course.id ? 'selected' : ''}>${escapeHtml(c.nombre)} (${escapeHtml(c.codigo)})</option>`
+      ).join('');
+
+      document.getElementById('deleteCourseBtn').classList.toggle('hidden', db.courses.length <= 1);
+
+      // KPIs y encabezado
+      let totalModHours = 0;
+      let totalSubtopics = 0;
+      course.modulos.forEach(m => {
+        totalSubtopics += m.subtemas.length;
+        m.subtemas.forEach(s => { totalModHours += Number(s.horas) || 0; });
+      });
+      const ppHours = Number(course.practicaProductiva) || 0;
+      const grandTotal = totalModHours + ppHours;
+
+      document.getElementById('kpi-codigo').textContent = course.codigo;
+      document.getElementById('kpi-grupo').textContent = `Grupo: ${course.grupoPrimario || 'General'}`;
+      document.getElementById('kpi-modulos').textContent = `${course.modulos.length} Módulo${course.modulos.length === 1 ? '' : 's'}`;
+      document.getElementById('kpi-subtemas').textContent = `${totalSubtopics} Contenido${totalSubtopics === 1 ? '' : 's'} / Subtema${totalSubtopics === 1 ? '' : 's'}`;
+      document.getElementById('kpi-horas-mod').textContent = formatHours(totalModHours);
+      document.getElementById('kpi-horas-pp').textContent = formatHours(ppHours);
+      document.getElementById('kpi-horas-total').textContent = formatHours(grandTotal);
+
+      document.getElementById('table-course-subtitle').innerHTML =
+        `Ocupación: <strong class="text-slate-800">${escapeHtml(course.nombre)}</strong> • Código: <span class="font-mono">${escapeHtml(course.codigo)}</span> • Sector: ${escapeHtml(course.sector || 'N/D')}`;
+
+      renderModularTable(course, grandTotal);
+      renderSqlScript();
+    }
+
+    function renderModularTable(course, grandTotal) {
+      const tbody = document.getElementById('modularTableBody');
+      if (course.modulos.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="4" class="py-10 text-center text-slate-400">
+              No hay módulos registrados en este curso. Haz clic en <strong>Pegar / Escanear</strong> o <strong>Agregar Módulo</strong>.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      let rowsHtml = '';
+      course.modulos.forEach((mod, modIdx) => {
+        const modTotal = mod.subtemas.reduce((acc, s) => acc + (Number(s.horas) || 0), 0);
+
+        // Fila Título del Módulo
+        rowsHtml += `
+          <tr class="bg-slate-100/90 border-t-2 border-slate-300">
+            <td class="py-2.5 px-4 font-mono font-bold text-infop-blue border-r border-slate-200 align-top">
+              ${escapeHtml(mod.codigo)}
+            </td>
+            <td class="py-2.5 px-4 font-bold text-slate-900 uppercase border-r border-slate-200">
+              ${escapeHtml(mod.titulo)}
+            </td>
+            <td class="py-2.5 px-4 text-right font-mono text-xs text-slate-400 border-r border-slate-200">
+              —
+            </td>
+            <td class="py-2.5 px-4 text-center no-print">
+              <div class="inline-flex items-center gap-1">
+                <button onclick="moveModule(${modIdx}, -1)" title="Subir módulo" class="p-1 text-slate-500 hover:text-infop-blue rounded hover:bg-white">↑</button>
+                <button onclick="moveModule(${modIdx}, 1)" title="Bajar módulo" class="p-1 text-slate-500 hover:text-infop-blue rounded hover:bg-white">↓</button>
+                <button onclick="openModuleModal(${mod.id})" title="Editar módulo" class="p-1 text-blue-600 hover:bg-blue-50 rounded">✎</button>
+                <button onclick="deleteModule(${mod.id})" title="Eliminar módulo" class="p-1 text-rose-600 hover:bg-rose-50 rounded">✕</button>
+              </div>
+            </td>
+          </tr>`;
+
+        // Filas de Subtemas
+        mod.subtemas.forEach((sub) => {
+          rowsHtml += `
+            <tr class="hover:bg-blue-50/30 transition">
+              <td class="py-2 px-4 border-r border-slate-200 text-slate-300 text-xs font-mono"></td>
+              <td class="py-2 px-4 border-r border-slate-200 text-slate-700 pl-6">
+                <span class="text-slate-400 mr-1.5">•</span>${escapeHtml(sub.texto)}
+              </td>
+              <td class="py-2 px-4 border-r border-slate-200 text-right font-mono font-medium text-slate-800">
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  value="${Number(sub.horas) || 0}"
+                  onchange="updateSubtopicHours(${mod.id}, ${sub.id}, this.value)"
+                  title="Editar horas directamente"
+                  class="w-16 text-right font-mono bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-infop-blue rounded px-1.5 py-0.5 focus:outline-none no-print"
+                />
+                <span class="hidden print:inline">${formatHours(sub.horas)}</span>
+              </td>
+              <td class="py-2 px-4 text-center no-print text-xs text-slate-400">
+                ${formatHours(sub.horas)}
+              </td>
+            </tr>`;
+        });
+
+        // Fila TOTAL por Módulo
+        rowsHtml += `
+          <tr class="bg-slate-50 font-bold text-slate-800 border-b border-slate-300">
+            <td class="py-2 px-4 border-r border-slate-200"></td>
+            <td class="py-2 px-4 border-r border-slate-200 text-right uppercase text-xs tracking-wider text-slate-600">
+              TOTAL ${escapeHtml(mod.codigo)}
+            </td>
+            <td class="py-2 px-4 border-r border-slate-200 text-right font-mono text-infop-blue">
+              ${formatHours(modTotal)}
+            </td>
+            <td class="py-2 px-4 no-print"></td>
+          </tr>`;
+      });
+
+      // Fila PRÁCTICA PRODUCTIVA
+      rowsHtml += `
+        <tr class="bg-amber-50/70 font-bold text-slate-900 border-t-2 border-slate-300">
+          <td class="py-2.5 px-4 border-r border-slate-200 font-mono text-xs text-amber-800">P.P.</td>
+          <td class="py-2.5 px-4 border-r border-slate-200 uppercase">PRÁCTICA PRODUCTIVA</td>
+          <td class="py-2.5 px-4 border-r border-slate-200 text-right font-mono">
+            <input
+              type="number"
+              step="0.5"
+              min="0"
+              value="${Number(course.practicaProductiva) || 0}"
+              onchange="updatePracticaProductiva(this.value)"
+              class="w-16 text-right font-mono font-bold bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-amber-400 focus:border-infop-blue rounded px-1.5 py-0.5 focus:outline-none no-print"
+            />
+            <span class="hidden print:inline">${formatHours(course.practicaProductiva)}</span>
+          </td>
+          <td class="py-2.5 px-4 text-center text-xs font-mono text-amber-800 no-print">${formatHours(course.practicaProductiva)}</td>
+        </tr>`;
+
+      // Fila TIEMPO TOTAL DE LA FORMACIÓN
+      rowsHtml += `
+        <tr class="bg-infop-blue text-white font-bold">
+          <td class="py-3 px-4 border-r border-white/15"></td>
+          <td class="py-3 px-4 border-r border-white/15 uppercase tracking-wide">TIEMPO TOTAL DE LA FORMACIÓN</td>
+          <td class="py-3 px-4 border-r border-white/15 text-right font-mono text-base text-infop-gold">
+            ${formatHours(grandTotal)}
+          </td>
+          <td class="py-3 px-4 no-print"></td>
+        </tr>`;
+
+      tbody.innerHTML = rowsHtml;
+    }
+
+    // ================= ACCIONES DE NAVEGACIÓN Y EDICIÓN =================
+    function switchTab(tab) {
+      ['tabla', 'esquema', 'exportar'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          btn.classList.add('bg-white', 'text-infop-blue', 'shadow-sm');
+          btn.classList.remove('text-slate-600');
+        } else {
+          btn.classList.remove('bg-white', 'text-infop-blue', 'shadow-sm');
+          btn.classList.add('text-slate-600');
+        }
+      });
+    }
+
+    function selectCourse(id) {
+      db.activeCourseId = Number(id);
+      saveDB();
+      renderAll();
+    }
+
+    function updateSubtopicHours(modId, subId, val) {
+      const course = getActiveCourse();
+      const mod = course.modulos.find(m => m.id === modId);
+      if (!mod) return;
+      const sub = mod.subtemas.find(s => s.id === subId);
+      if (!sub) return;
+      sub.horas = Math.max(0, parseFloat(val) || 0);
+      saveDB();
+      renderAll();
+      showToast('Horas actualizadas');
+    }
+
+    function updatePracticaProductiva(val) {
+      const course = getActiveCourse();
+      course.practicaProductiva = Math.max(0, parseFloat(val) || 0);
+      saveDB();
+      renderAll();
+      showToast('Práctica productiva actualizada');
+    }
+
+    function moveModule(idx, dir) {
+      const course = getActiveCourse();
+      const target = idx + dir;
+      if (target < 0 || target >= course.modulos.length) return;
+      const temp = course.modulos[idx];
+      course.modulos[idx] = course.modulos[target];
+      course.modulos[target] = temp;
+      saveDB();
+      renderAll();
+    }
+
+    function deleteModule(modId) {
+      const course = getActiveCourse();
+      course.modulos = course.modulos.filter(m => m.id !== modId);
+      saveDB();
+      renderAll();
+      showToast('Módulo eliminado');
+    }
+
+    function resetToDefault() {
+      db = JSON.parse(JSON.stringify(DEFAULT_DB));
+      saveDB();
+      renderAll();
+      showToast('Ejemplo original BARBERO (C: 5141002) restaurado');
+    }
+
+    // ================= MODALES CRUD MÓDULOS Y CURSOS =================
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function openModuleModal(modId = null) {
+      const course = getActiveCourse();
+      const container = document.getElementById('subtopicsContainer');
+      container.innerHTML = '';
+
+      if (modId) {
+        const mod = course.modulos.find(m => m.id === modId);
+        document.getElementById('moduleModalTitle').textContent = `Editar ${mod.codigo}`;
+        document.getElementById('editModuleId').value = mod.id;
+        document.getElementById('modCode').value = mod.codigo;
+        document.getElementById('modTitle').value = mod.titulo;
+        mod.subtemas.forEach(s => addSubtopicField(s.texto, s.horas));
+      } else {
+        const nextNum = String(course.modulos.length + 1).padStart(2, '0');
+        document.getElementById('moduleModalTitle').textContent = 'Agregar Nuevo Módulo';
+        document.getElementById('editModuleId').value = '';
+        document.getElementById('modCode').value = `M-${nextNum}`;
+        document.getElementById('modTitle').value = '';
+        addSubtopicField('', 4);
+      }
+      recalcModalHours();
+      openModal('moduleModal');
+    }
+
+    function addSubtopicField(texto = '', horas = 2) {
+      const container = document.getElementById('subtopicsContainer');
+      const row = document.createElement('div');
+      row.className = 'flex items-center gap-2';
+      row.innerHTML = `
+        <input type="text" required placeholder="Descripción del contenido o unidad de competencia..." value="${escapeHtml(texto)}" class="sub-text flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-infop-blue/30 focus:outline-none" />
+        <input type="number" step="0.5" min="0" required value="${horas}" oninput="recalcModalHours()" class="sub-hours w-24 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono text-right focus:ring-2 focus:ring-infop-blue/30 focus:outline-none" />
+        <button type="button" onclick="this.parentElement.remove(); recalcModalHours();" class="px-2 py-1.5 text-rose-600 hover:bg-rose-50 rounded text-xs font-bold">✕</button>
+      `;
+      container.appendChild(row);
+      recalcModalHours();
+    }
+
+    function recalcModalHours() {
+      const inputs = document.querySelectorAll('#subtopicsContainer .sub-hours');
+      let sum = 0;
+      inputs.forEach(i => { sum += parseFloat(i.value) || 0; });
+      document.getElementById('modalTotalHoursPreview').textContent = formatHours(sum);
+    }
+
+    function saveModuleForm(e) {
+      e.preventDefault();
+      const course = getActiveCourse();
+      const editId = document.getElementById('editModuleId').value;
+      const codigo = document.getElementById('modCode').value.trim().toUpperCase();
+      const titulo = document.getElementById('modTitle').value.trim().toUpperCase();
+
+      const subRows = document.querySelectorAll('#subtopicsContainer > div');
+      const subtemas = [];
+      subRows.forEach((row, idx) => {
+        const texto = row.querySelector('.sub-text').value.trim();
+        const horas = parseFloat(row.querySelector('.sub-hours').value) || 0;
+        if (texto) {
+          subtemas.push({ id: Date.now() + idx, texto, horas });
+        }
+      });
+
+      if (subtemas.length === 0) {
+        alert('Agrega al menos una línea de contenido con sus horas.');
+        return;
+      }
+
+      if (editId) {
+        const mod = course.modulos.find(m => m.id === Number(editId));
+        if (mod) {
+          mod.codigo = codigo;
+          mod.titulo = titulo;
+          mod.subtemas = subtemas;
+        }
+      } else {
+        course.modulos.push({
+          id: Date.now(),
+          codigo,
+          titulo,
+          subtemas
+        });
+      }
+
+      saveDB();
+      closeModal('moduleModal');
+      renderAll();
+      showToast('Módulo guardado correctamente');
+    }
+
+    function openCourseModal() {
+      document.getElementById('courseModalTitle').textContent = 'Crear Nuevo Curso';
+      document.getElementById('editCourseId').value = '';
+      document.getElementById('courseCode').value = '';
+      document.getElementById('courseName').value = '';
+      document.getElementById('courseSector').value = 'Comercio y Servicios';
+      document.getElementById('courseGroup').value = '';
+      document.getElementById('coursePP').value = '60';
+      openModal('courseModal');
+    }
+
+    function editCurrentCourse() {
+      const c = getActiveCourse();
+      document.getElementById('courseModalTitle').textContent = 'Editar Encabezado del Curso';
+      document.getElementById('editCourseId').value = c.id;
+      document.getElementById('courseCode').value = c.codigo;
+      document.getElementById('courseName').value = c.nombre;
+      document.getElementById('courseSector').value = c.sector || '';
+      document.getElementById('courseGroup').value = c.grupoPrimario || '';
+      document.getElementById('coursePP').value = c.practicaProductiva || 0;
+      openModal('courseModal');
+    }
+
+    function saveCourseForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editCourseId').value;
+      const codigo = document.getElementById('courseCode').value.trim();
+      const nombre = document.getElementById('courseName').value.trim().toUpperCase();
+      const sector = document.getElementById('courseSector').value.trim();
+      const grupoPrimario = document.getElementById('courseGroup').value.trim();
+      const practicaProductiva = parseFloat(document.getElementById('coursePP').value) || 0;
+
+      if (editId) {
+        const c = db.courses.find(x => x.id === Number(editId));
+        if (c) {
+          c.codigo = codigo;
+          c.nombre = nombre;
+          c.sector = sector;
+          c.grupoPrimario = grupoPrimario;
+          c.practicaProductiva = practicaProductiva;
+        }
+      } else {
+        const newId = Date.now();
+        db.courses.push({
+          id: newId,
+          codigo,
+          nombre,
+          sector,
+          grupoPrimario,
+          edicion: 'INFOP Honduras',
+          practicaProductiva,
+          modulos: []
+        });
+        db.activeCourseId = newId;
+      }
+
+      saveDB();
+      closeModal('courseModal');
+      renderAll();
+      showToast('Datos del curso guardados');
+    }
+
+    function deleteCurrentCourse() {
+      if (db.courses.length <= 1) return;
+      const c = getActiveCourse();
+      if (!confirm(`¿Eliminar el curso "${c.nombre}" y todos sus módulos?`)) return;
+      db.courses = db.courses.filter(x => x.id !== c.id);
+      db.activeCourseId = db.courses[0].id;
+      saveDB();
+      renderAll();
+      showToast('Curso eliminado');
+    }
+
+    // ================= IMPORTAR POR COPY/PASTE (FORMATO DE DESTINO) Y OCR =================
+    function openImportModal(method = 'paste') {
+      switchImportMethod(method);
+      openModal('importModal');
+    }
+
+    function switchImportMethod(method) {
+      const isPaste = method === 'paste';
+      document.getElementById('importPane-paste').classList.toggle('hidden', !isPaste);
+      document.getElementById('importPane-scan').classList.toggle('hidden', isPaste);
+
+      const tPaste = document.getElementById('impTab-paste');
+      const tScan = document.getElementById('impTab-scan');
+      if (isPaste) {
+        tPaste.className = 'px-4 py-2 text-xs font-bold rounded-t-lg border-t border-x border-slate-200 bg-white text-infop-blue -mb-px';
+        tScan.className = 'px-4 py-2 text-xs font-bold rounded-t-lg text-slate-600 hover:text-slate-900';
+      } else {
+        tScan.className = 'px-4 py-2 text-xs font-bold rounded-t-lg border-t border-x border-slate-200 bg-white text-infop-blue -mb-px';
+        tPaste.className = 'px-4 py-2 text-xs font-bold rounded-t-lg text-slate-600 hover:text-slate-900';
+      }
+    }
+
+    function toggleNewCourseImportFields() {
+      const mode = document.getElementById('importTargetMode').value;
+      document.getElementById('importNewCourseFields').classList.toggle('hidden', mode !== 'new');
+    }
+
+    function clearImportWorkspace() {
+      document.getElementById('richPasteBox').innerHTML = '';
+      stagedImport = {
+        meta: { nombre: '', codigo: '', sector: '', grupoPrimario: '', practicaProductiva: null },
+        modulos: []
+      };
+      renderImportPreview();
+    }
+
+    function loadSamplePasteText() {
+      const box = document.getElementById('richPasteBox');
+      box.innerHTML = `
+        <table>
+          <tr><td><strong>M-01</strong></td><td><strong>INSTALACIÓN DE CIRCUITOS ELÉCTRICOS BÁSICOS</strong></td><td></td></tr>
+          <tr><td></td><td>Interpretación de planos y simbología eléctrica residencial</td><td>8:00</td></tr>
+          <tr><td></td><td>Empalmes, aislamiento y canalización en tubería PVC/EMT</td><td>12:00</td></tr>
+          <tr><td></td><td>TOTAL</td><td>20:00</td></tr>
+          <tr><td><strong>M-02</strong></td><td><strong>TABLEROS DE DISTRIBUCIÓN Y PROTECCIONES</strong></td><td></td></tr>
+          <tr><td></td><td>Cálculo de cargas y selección de interruptores termomagnéticos</td><td>10:00</td></tr>
+          <tr><td></td><td>Instalación de sistema de puesta a tierra y pruebas de continuidad</td><td>15:00</td></tr>
+          <tr><td></td><td>TOTAL</td><td>25:00</td></tr>
+          <tr><td></td><td>PRÁCTICA PRODUCTIVA</td><td>40:00</td></tr>
+        </table>
+      `;
+      parsePasteBoxContent();
+    }
+
+    // Mantiene el formato de tabla de destino INFOP al pegar desde Word, PDF o Excel
+    function handleFormattedPaste(e) {
+      e.preventDefault();
+      const clipboard = e.clipboardData || window.clipboardData;
+      const htmlData = clipboard.getData('text/html');
+      const plainData = clipboard.getData('text/plain');
+      const box = document.getElementById('richPasteBox');
+
+      if (htmlData && htmlData.includes('<table')) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(htmlData, 'text/html');
+        const srcTable = doc.querySelector('table');
+        const cleanTable = document.createElement('table');
+
+        srcTable.querySelectorAll('tr').forEach(tr => {
+          const cells = Array.from(tr.querySelectorAll('td, th')).map(td => td.innerText.trim());
+          if (cells.some(c => c !== '')) {
+            const newTr = document.createElement('tr');
+            const c0 = document.createElement('td');
+            const c1 = document.createElement('td');
+            const c2 = document.createElement('td');
+            c2.style.textAlign = 'right';
+            c2.style.fontFamily = 'JetBrains Mono, monospace';
+
+            if (cells.length >= 3) {
+              c0.textContent = cells[0];
+              c1.textContent = cells[1];
+              c2.textContent = cells[cells.length - 1];
+            } else if (cells.length === 2) {
+              const maybeHour = parseHourToken(cells[1]);
+              if (maybeHour !== null) {
+                c0.textContent = '';
+                c1.textContent = cells[0];
+                c2.textContent = cells[1];
+              } else {
+                c0.textContent = cells[0];
+                c1.textContent = cells[1];
+                c2.textContent = '';
+              }
+            } else {
+              c1.textContent = cells[0];
+            }
+
+            newTr.appendChild(c0);
+            newTr.appendChild(c1);
+            newTr.appendChild(c2);
+            cleanTable.appendChild(newTr);
+          }
+        });
+
+        box.innerHTML = '';
+        box.appendChild(cleanTable);
+      } else {
+        // Construir tabla formateada estilo INFOP a partir del texto plano pegado
+        const parsed = parseModularText(plainData);
+        if (parsed.modulos.length > 0) {
+          box.innerHTML = buildFormattedHtmlFromParsed(parsed);
+        } else {
+          box.innerText = plainData;
+        }
+      }
+
+      parsePasteBoxContent();
+    }
+
+    function buildFormattedHtmlFromParsed(parsed) {
+      let html = '<table>';
+      parsed.modulos.forEach(m => {
+        const sum = m.subtemas.reduce((a, b) => a + (Number(b.horas) || 0), 0);
+        html += `<tr><td><strong>${escapeHtml(m.codigo)}</strong></td><td><strong>${escapeHtml(m.titulo)}</strong></td><td></td></tr>`;
+        m.subtemas.forEach(s => {
+          html += `<tr><td></td><td>• ${escapeHtml(s.texto)}</td><td style="text-align:right;font-family:monospace">${formatHours(s.horas)}</td></tr>`;
+        });
+        html += `<tr style="background:#f8fafc"><td></td><td style="text-align:right"><strong>TOTAL</strong></td><td style="text-align:right;font-family:monospace"><strong>${formatHours(sum)}</strong></td></tr>`;
+      });
+      if (parsed.meta.practicaProductiva !== null) {
+        html += `<tr style="background:#fffbeb"><td><strong>P.P.</strong></td><td><strong>PRÁCTICA PRODUCTIVA</strong></td><td style="text-align:right;font-family:monospace"><strong>${formatHours(parsed.meta.practicaProductiva)}</strong></td></tr>`;
+      }
+      html += '</table>';
+      return html;
+    }
+
+    function debounceParsePaste() {
+      clearTimeout(pasteDebounceTimer);
+      pasteDebounceTimer = setTimeout(parsePasteBoxContent, 350);
+    }
+
+    function parsePasteBoxContent() {
+      const box = document.getElementById('richPasteBox');
+      const table = box.querySelector('table');
+      let rawLines = [];
+
+      if (table) {
+        table.querySelectorAll('tr').forEach(tr => {
+          const tds = Array.from(tr.querySelectorAll('td, th')).map(td => td.innerText.replace(/\s+/g, ' ').trim());
+          if (tds.some(Boolean)) {
+            rawLines.push(tds.filter(Boolean).join('\t'));
+          }
+        });
+      } else {
+        rawLines = box.innerText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      }
+
+      const result = parseModularText(rawLines.join('\n'));
+      stagedImport = result;
+
+      if (result.meta.nombre) {
+        document.getElementById('importNewCourseName').value = result.meta.nombre;
+      }
+      if (result.meta.codigo) {
+        document.getElementById('importNewCourseCode').value = result.meta.codigo;
+      }
+      renderImportPreview();
+    }
+
+    // Analizador Sintáctico Inteligente para Tablas Curriculares INFOP
+    function parseModularText(text) {
+      const lines = String(text || '')
+        .split(/\r?\n/)
+        .map(l => l.replace(/\u00A0/g, ' ').trim())
+        .filter(Boolean);
+
+      const meta = { nombre: '', codigo: '', sector: '', grupoPrimario: '', practicaProductiva: null };
+      const modulos = [];
+      let currentMod = null;
+
+      const modRegex = /^(?:M(?:[ÓO]DULO)?\s*[-–—:.]?\s*(\d{1,2}))\b[\t\s\-–—:.]*(.*)$/i;
+      const codeRegex = /\bC\s*:\s*([A-Z0-9-]+)/i;
+
+      lines.forEach((rawLine) => {
+        const line = rawLine.replace(/\s{2,}/g, '\t');
+
+        // Detectar código de calificación C: XXXXX
+        const cMatch = line.match(codeRegex);
+        if (cMatch && !meta.codigo) {
+          meta.codigo = `C: ${cMatch[1].toUpperCase()}`;
+        }
+
+        // Ignorar encabezados puros o totales de módulo/formación
+        if (/^(?:IV\.?\s*)?CONTENIDO\s+MODULAR$/i.test(line)) return;
+        if (/^M[ÓO]DULOS?\s+TIEMPO/i.test(line) || /^TIEMPO\s+HORAS$/i.test(line)) return;
+        if (/^TOTAL(?:\s+M[-\s]?\d+)?(?:\s*\t|\s+)\d/i.test(line) || /^TOTAL$/i.test(line)) return;
+        if (/^TIEMPO\s+TOTAL\s+DE\s+LA\s+FORMACI[ÓO]N/i.test(line)) return;
+
+        // Detectar Práctica Productiva
+        if (/PR[ÁA]CTICA\s+PRODUCTIVA/i.test(line)) {
+          const parts = line.split('\t');
+          const lastVal = parseHourToken(parts[parts.length - 1]);
+          if (lastVal !== null) {
+            meta.practicaProductiva = lastVal;
+          } else {
+            const inlineHr = line.match(/(\d{1,3}(?::\d{2}|[.,]\d+)?)\s*$/);
+            if (inlineHr) meta.practicaProductiva = parseHourToken(inlineHr[1]);
+          }
+          return;
+        }
+
+        // Detectar inicio de Módulo (ej. M-01 ACONDICIONAMIENTO...)
+        const mMatch = line.match(modRegex);
+        if (mMatch) {
+          const num = mMatch[1].padStart(2, '0');
+          let rest = (mMatch[2] || '').replace(/\t+/g, ' ').trim();
+          // Quitar posible hora al final del título si la hubiera
+          rest = rest.replace(/\s+\d{1,3}:\d{2}$/, '').trim();
+          currentMod = {
+            id: Date.now() + modulos.length * 100,
+            codigo: `M-${num}`,
+            titulo: (rest || `MÓDULO ${num}`).toUpperCase(),
+            subtemas: []
+          };
+          modulos.push(currentMod);
+          return;
+        }
+
+        // Si tenemos un módulo activo, extraer subtema y horas
+        const tabParts = line.split('\t').map(p => p.trim()).filter(Boolean);
+        let subText = '';
+        let subHours = null;
+
+        if (tabParts.length >= 2) {
+          const candidateHour = parseHourToken(tabParts[tabParts.length - 1]);
+          if (candidateHour !== null) {
+            subHours = candidateHour;
+            subText = tabParts.slice(0, -1).join(' ');
+          } else {
+            subText = tabParts.join(' ');
+          }
+        } else {
+          const endHourMatch = line.match(/^(.*?)\s+(\d{1,3}:\d{2}|\d{1,3}(?:[.,]\d+)?\s*(?:hrs?|horas?|h)?)$/i);
+          if (endHourMatch && endHourMatch[1].length > 3) {
+            subText = endHourMatch[1].trim();
+            subHours = parseHourToken(endHourMatch[2]);
+          } else {
+            subText = line;
+          }
+        }
+
+        subText = subText.replace(/^[•\-–—*·]\s*/, '').trim();
+        if (!subText) return;
+
+        // Si aún no hay módulo detectado y la línea está toda en mayúsculas sin horas, tratarla como título de módulo
+        if (!currentMod && subHours === null && subText === subText.toUpperCase() && subText.length > 5) {
+          const nextNum = String(modulos.length + 1).padStart(2, '0');
+          currentMod = {
+            id: Date.now() + modulos.length * 100,
+            codigo: `M-${nextNum}`,
+            titulo: subText,
+            subtemas: []
+          };
+          modulos.push(currentMod);
+          return;
+        }
+
+        if (!currentMod) {
+          currentMod = {
+            id: Date.now(),
+            codigo: 'M-01',
+            titulo: 'MÓDULO IMPORTADO',
+            subtemas: []
+          };
+          modulos.push(currentMod);
+        }
+
+        currentMod.subtemas.push({
+          id: Date.now() + Math.floor(Math.random() * 100000),
+          texto: subText,
+          horas: subHours !== null ? subHours : 0
+        });
+      });
+
+      return { meta, modulos };
+    }
+
+    function renderImportPreview() {
+      const tbody = document.getElementById('importPreviewBody');
+      const confirmBtn = document.getElementById('confirmImportBtn');
+      const badge = document.getElementById('importSummaryBadge');
+
+      if (!stagedImport.modulos || stagedImport.modulos.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="4" class="py-8 text-center text-slate-400">
+              Pega contenido arriba o escanea un archivo para visualizar la tabla formateada aquí.
+            </td>
+          </tr>`;
+        confirmBtn.disabled = true;
+        badge.textContent = '0 módulos listos para importar';
+        return;
+      }
+
+      let html = '';
+      let totalModHours = 0;
+
+      stagedImport.modulos.forEach((mod, mIdx) => {
+        const modSum = mod.subtemas.reduce((acc, s) => acc + (Number(s.horas) || 0), 0);
+        totalModHours += modSum;
+
+        html += `
+          <tr class="bg-slate-100 font-bold">
+            <td class="p-2 border-r border-slate-200">
+              <input type="text" value="${escapeHtml(mod.codigo)}" onchange="stagedImport.modulos[${mIdx}].codigo = this.value.toUpperCase()" class="w-20 font-mono text-xs font-bold text-infop-blue bg-white border border-slate-300 rounded px-1.5 py-1 uppercase" />
+            </td>
+            <td class="p-2 border-r border-slate-200">
+              <input type="text" value="${escapeHtml(mod.titulo)}" onchange="stagedImport.modulos[${mIdx}].titulo = this.value.toUpperCase()" class="w-full text-xs font-bold text-slate-900 bg-white border border-slate-300 rounded px-2 py-1 uppercase" />
+            </td>
+            <td class="p-2 border-r border-slate-200 text-right font-mono text-slate-400">—</td>
+            <td class="p-2 text-center">
+              <button type="button" onclick="removePreviewModule(${mIdx})" class="text-rose-600 hover:underline font-semibold">Quitar</button>
+            </td>
+          </tr>`;
+
+        mod.subtemas.forEach((sub, sIdx) => {
+          html += `
+            <tr>
+              <td class="p-1.5 border-r border-slate-200"></td>
+              <td class="p-1.5 pl-5 border-r border-slate-200">
+                <input type="text" value="${escapeHtml(sub.texto)}" onchange="stagedImport.modulos[${mIdx}].subtemas[${sIdx}].texto = this.value" class="w-full text-xs text-slate-700 bg-transparent hover:bg-slate-50 focus:bg-white border border-transparent focus:border-infop-blue rounded px-1.5 py-1" />
+              </td>
+              <td class="p-1.5 border-r border-slate-200 text-right">
+                <input type="number" step="0.5" min="0" value="${Number(sub.horas) || 0}" onchange="stagedImport.modulos[${mIdx}].subtemas[${sIdx}].horas = parseFloat(this.value) || 0; renderImportPreview();" class="w-20 text-right font-mono text-xs bg-white border border-slate-300 rounded px-1.5 py-1" />
+              </td>
+              <td class="p-1.5 text-center">
+                <button type="button" onclick="removePreviewSubtopic(${mIdx}, ${sIdx})" class="text-slate-400 hover:text-rose-600">✕</button>
+              </td>
+            </tr>`;
+        });
+
+        html += `
+          <tr class="bg-slate-50 font-bold text-slate-700">
+            <td class="p-1.5 border-r border-slate-200"></td>
+            <td class="p-1.5 border-r border-slate-200 text-right uppercase text-[11px]">TOTAL ${escapeHtml(mod.codigo)}</td>
+            <td class="p-1.5 border-r border-slate-200 text-right font-mono text-infop-blue">${formatHours(modSum)}</td>
+            <td class="p-1.5"></td>
+          </tr>`;
+      });
+
+      const pp = stagedImport.meta.practicaProductiva !== null
+        ? Number(stagedImport.meta.practicaProductiva)
+        : Number(getActiveCourse().practicaProductiva) || 0;
+
+      html += `
+        <tr class="bg-amber-50 font-bold">
+          <td class="p-2 border-r border-slate-200 font-mono text-amber-800">P.P.</td>
+          <td class="p-2 border-r border-slate-200 uppercase">PRÁCTICA PRODUCTIVA</td>
+          <td class="p-2 border-r border-slate-200 text-right">
+            <input type="number" step="0.5" min="0" value="${pp}" onchange="stagedImport.meta.practicaProductiva = parseFloat(this.value) || 0; renderImportPreview();" class="w-20 text-right font-mono text-xs font-bold bg-white border border-amber-300 rounded px-1.5 py-1" />
+          </td>
+          <td class="p-2"></td>
+        </tr>
+        <tr class="bg-infop-blue text-white font-bold">
+          <td class="p-2 border-r border-white/15"></td>
+          <td class="p-2 border-r border-white/15 uppercase">TIEMPO TOTAL DE LA FORMACIÓN</td>
+          <td class="p-2 border-r border-white/15 text-right font-mono text-infop-gold">${formatHours(totalModHours + pp)}</td>
+          <td class="p-2"></td>
+        </tr>`;
+
+      tbody.innerHTML = html;
+      confirmBtn.disabled = false;
+      badge.textContent = `${stagedImport.modulos.length} módulo(s) • ${formatHours(totalModHours + pp)} hrs totales listos`;
+    }
+
+    function addPreviewModule() {
+      const nextNum = String(stagedImport.modulos.length + 1).padStart(2, '0');
+      stagedImport.modulos.push({
+        id: Date.now(),
+        codigo: `M-${nextNum}`,
+        titulo: `NUEVO MÓDULO ${nextNum}`,
+        subtemas: [{ id: Date.now() + 1, texto: 'Contenido del módulo', horas: 4 }]
+      });
+      renderImportPreview();
+    }
+
+    function removePreviewModule(mIdx) {
+      stagedImport.modulos.splice(mIdx, 1);
+      renderImportPreview();
+    }
+
+    function removePreviewSubtopic(mIdx, sIdx) {
+      stagedImport.modulos[mIdx].subtemas.splice(sIdx, 1);
+      if (stagedImport.modulos[mIdx].subtemas.length === 0) {
+        stagedImport.modulos.splice(mIdx, 1);
+      }
+      renderImportPreview();
+    }
+
+    function commitImportedData() {
+      if (!stagedImport.modulos || stagedImport.modulos.length === 0) return;
+      const mode = document.getElementById('importTargetMode').value;
+
+      const clonedModules = stagedImport.modulos.map((m, i) => ({
+        id: Date.now() + i * 50,
+        codigo: m.codigo.trim().toUpperCase(),
+        titulo: m.titulo.trim().toUpperCase(),
+        subtemas: m.subtemas.map((s, j) => ({
+          id: Date.now() + i * 50 + j + 1,
+          texto: s.texto.trim(),
+          horas: Number(s.horas) || 0
+        }))
+      }));
+
+      if (mode === 'new') {
+        const name = (document.getElementById('importNewCourseName').value || 'CURSO IMPORTADO INFOP').trim().toUpperCase();
+        const code = (document.getElementById('importNewCourseCode').value || `C: ${Math.floor(1000000 + Math.random() * 9000000)}`).trim();
+        const newId = Date.now();
+        db.courses.push({
+          id: newId,
+          codigo: code,
+          nombre: name,
+          sector: 'Comercio y Servicios',
+          grupoPrimario: 'General',
+          edicion: 'Importado INFOP',
+          practicaProductiva: stagedImport.meta.practicaProductiva !== null ? stagedImport.meta.practicaProductiva : 60,
+          modulos: clonedModules
+        });
+        db.activeCourseId = newId;
+      } else {
+        const course = getActiveCourse();
+        if (mode === 'replace') {
+          course.modulos = clonedModules;
+        } else {
+          course.modulos.push(...clonedModules);
+        }
+        if (stagedImport.meta.practicaProductiva !== null) {
+          course.practicaProductiva = stagedImport.meta.practicaProductiva;
+        }
+      }
+
+      saveDB();
+      closeModal('importModal');
+      renderAll();
+      showToast('Contenido modular guardado en la base de datos');
+    }
+
+    // ================= ESCANEO OCR (IMAGEN Y PDF) =================
+    async function handleOcrFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      selectedOcrFile = file;
+
+      const img = document.getElementById('ocrPreviewImg');
+      const canvas = document.getElementById('ocrPdfCanvas');
+      const placeholder = document.getElementById('ocrPreviewPlaceholder');
+      const pdfBox = document.getElementById('pdfPageSelectorBox');
+      const runBtn = document.getElementById('runOcrBtn');
+
+      placeholder.classList.add('hidden');
+      runBtn.disabled = false;
+
+      if (file.type === 'application/pdf') {
+        img.classList.add('hidden');
+        canvas.classList.remove('hidden');
+        pdfBox.classList.remove('hidden');
+        await renderPdfPageToCanvas(file, 1);
+      } else {
+        canvas.classList.add('hidden');
+        pdfBox.classList.add('hidden');
+        img.classList.remove('hidden');
+        img.src = URL.createObjectURL(file);
+      }
+    }
+
+    async function renderPdfPageToCanvas(file, pageNum) {
+      if (!window.pdfjsLib) return;
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      const safePage = Math.min(Math.max(1, pageNum), pdf.numPages);
+      document.getElementById('pdfPageNumber').max = pdf.numPages;
+      document.getElementById('pdfPageNumber').value = safePage;
+
+      const page = await pdf.getPage(safePage);
+      const viewport = page.getViewport({ scale: 2.0 });
+      const canvas = document.getElementById('ocrPdfCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: ctx, viewport }).promise;
+    }
+
+    async function runOcrScan() {
+      if (!selectedOcrFile || !window.Tesseract) {
+        alert('Selecciona una imagen o PDF válido.');
+        return;
+      }
+
+      const progressWrap = document.getElementById('ocrProgressWrap');
+      const progressBar = document.getElementById('ocrProgressBar');
+      const statusText = document.getElementById('ocrStatusText');
+      const percentText = document.getElementById('ocrPercentText');
+      const runBtn = document.getElementById('runOcrBtn');
+
+      progressWrap.classList.remove('hidden');
+      runBtn.disabled = true;
+
+      try {
+        let imageSource = selectedOcrFile;
+        if (selectedOcrFile.type === 'application/pdf') {
+          const pageNum = parseInt(document.getElementById('pdfPageNumber').value, 10) || 1;
+          await renderPdfPageToCanvas(selectedOcrFile, pageNum);
+          imageSource = document.getElementById('ocrPdfCanvas');
+        }
+
+        const worker = await Tesseract.createWorker('spa', 1, {
+          logger: m => {
+            if (m.status) statusText.textContent = m.status;
+            if (typeof m.progress === 'number') {
+              const pct = Math.round(m.progress * 100);
+              progressBar.style.width = `${pct}%`;
+              percentText.textContent = `${pct}%`;
+            }
+          }
+        });
+
+        const { data: { text } } = await worker.recognize(imageSource);
+        await worker.terminate();
+
+        const parsed = parseModularText(text);
+        stagedImport = parsed;
+        document.getElementById('richPasteBox').innerHTML = buildFormattedHtmlFromParsed(parsed);
+        renderImportPreview();
+        showToast('Escaneo OCR completado y formateado');
+      } catch (err) {
+        console.error(err);
+        alert('Error durante el escaneo OCR: ' + err.message);
+      } finally {
+        runBtn.disabled = false;
+      }
+    }
+
+    // ================= GENERADOR SQL Y EXPORTACIONES =================
+    function generateSqlString(dialect = 'postgresql') {
+      const course = getActiveCourse();
+      const autoInc = dialect === 'mysql'
+        ? 'INT AUTO_INCREMENT PRIMARY KEY'
+        : dialect === 'sqlite'
+          ? 'INTEGER PRIMARY KEY AUTOINCREMENT'
+          : 'SERIAL PRIMARY KEY';
+
+      let sql = `-- =====================================================================\n`;
+      sql += `-- BASE DE DATOS: CONTENIDO MODULAR POR CURSO (INFOP)\n`;
+      sql += `-- Dialecto: ${dialect.toUpperCase()} | Modelo Normalizado 3FN\n`;
+      sql += `-- =====================================================================\n\n`;
+
+      sql += `CREATE TABLE cursos (\n`;
+      sql += `    curso_id ${autoInc},\n`;
+      sql += `    codigo_calificacion VARCHAR(25) NOT NULL UNIQUE,\n`;
+      sql += `    nombre_ocupacion VARCHAR(150) NOT NULL,\n`;
+      sql += `    sector VARCHAR(100),\n`;
+      sql += `    grupo_primario VARCHAR(100),\n`;
+      sql += `    horas_practica_productiva DECIMAL(6,2) NOT NULL DEFAULT 0.00\n`;
+      sql += `);\n\n`;
+
+      sql += `CREATE TABLE modulos (\n`;
+      sql += `    modulo_id ${autoInc},\n`;
+      sql += `    curso_id INT NOT NULL,\n`;
+      sql += `    codigo_modulo VARCHAR(15) NOT NULL,\n`;
+      sql += `    titulo_modulo VARCHAR(255) NOT NULL,\n`;
+      sql += `    orden_secuencia INT NOT NULL,\n`;
+      sql += `    FOREIGN KEY (curso_id) REFERENCES cursos(curso_id) ON DELETE CASCADE\n`;
+      sql += `);\n\n`;
+
+      sql += `CREATE TABLE subtemas_modulares (\n`;
+      sql += `    subtema_id ${autoInc},\n`;
+      sql += `    modulo_id INT NOT NULL,\n`;
+      sql += `    descripcion_contenido TEXT NOT NULL,\n`;
+      sql += `    horas DECIMAL(6,2) NOT NULL DEFAULT 0.00,\n`;
+      sql += `    orden_item INT NOT NULL,\n`;
+      sql += `    FOREIGN KEY (modulo_id) REFERENCES modulos(modulo_id) ON DELETE CASCADE\n`;
+      sql += `);\n\n`;
+
+      const escSql = s => String(s ?? '').replace(/'/g, "''");
+      sql += `-- Datos del curso activo: ${course.nombre}\n`;
+      sql += `INSERT INTO cursos (curso_id, codigo_calificacion, nombre_ocupacion, sector, grupo_primario, horas_practica_productiva)\n`;
+      sql += `VALUES (1, '${escSql(course.codigo)}', '${escSql(course.nombre)}', '${escSql(course.sector)}', '${escSql(course.grupoPrimario)}', ${Number(course.practicaProductiva || 0).toFixed(2)});\n\n`;
+
+      let subCounter = 1;
+      course.modulos.forEach((m, mIdx) => {
+        const mId = mIdx + 1;
+        sql += `INSERT INTO modulos (modulo_id, curso_id, codigo_modulo, titulo_modulo, orden_secuencia)\n`;
+        sql += `VALUES (${mId}, 1, '${escSql(m.codigo)}', '${escSql(m.titulo)}', ${mIdx + 1});\n`;
+
+        m.subtemas.forEach((s, sIdx) => {
+          sql += `INSERT INTO subtemas_modulares (subtema_id, modulo_id, descripcion_contenido, horas, orden_item)\n`;
+          sql += `VALUES (${subCounter++}, ${mId}, '${escSql(s.texto)}', ${Number(s.horas || 0).toFixed(2)}, ${sIdx + 1});\n`;
+        });
+        sql += `\n`;
+      });
+
+      return sql;
+    }
+
+    function renderSqlScript() {
+      const dialect = document.getElementById('sqlDialect').value;
+      document.getElementById('sqlOutput').textContent = generateSqlString(dialect);
+    }
+
+    function copySqlToClipboard() {
+      const text = document.getElementById('sqlOutput').textContent;
+      navigator.clipboard.writeText(text).then(() => showToast('Script SQL copiado al portapapeles'));
+    }
+
+    function downloadFile(type) {
+      const course = getActiveCourse();
+      const slug = course.nombre.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      let content = '';
+      let mime = 'text/plain;charset=utf-8';
+      let filename = `contenido_modular_${slug}.${type}`;
+
+      if (type === 'sql') {
+        const dialect = document.getElementById('sqlDialect').value;
+        content = generateSqlString(dialect);
+      } else if (type === 'json') {
+        content = JSON.stringify(course, null, 2);
+        mime = 'application/json;charset=utf-8';
+      } else if (type === 'csv') {
+        const rows = [['Codigo_Curso', 'Ocupacion', 'Codigo_Modulo', 'Titulo_Modulo', 'Contenido_Subtema', 'Horas_Decimal', 'Horas_Formato']];
+        let grand = 0;
+        course.modulos.forEach(m => {
+          let modSum = 0;
+          m.subtemas.forEach(s => {
+            const h = Number(s.horas) || 0;
+            modSum += h;
+            rows.push([course.codigo, course.nombre, m.codigo, m.titulo, s.texto, h.toFixed(2), formatHours(h)]);
+          });
+          grand += modSum;
+          rows.push([course.codigo, course.nombre, m.codigo, `TOTAL ${m.codigo}`, '', modSum.toFixed(2), formatHours(modSum)]);
+        });
+        const pp = Number(course.practicaProductiva) || 0;
+        grand += pp;
+        rows.push([course.codigo, course.nombre, 'P.P.', 'PRÁCTICA PRODUCTIVA', '', pp.toFixed(2), formatHours(pp)]);
+        rows.push([course.codigo, course.nombre, 'TOTAL', 'TIEMPO TOTAL DE LA FORMACIÓN', '', grand.toFixed(2), formatHours(grand)]);
+
+        content = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        mime = 'text/csv;charset=utf-8';
+      }
+
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Archivo ${filename} descargado`);
+    }
+
+    // Inicializar
+    renderAll();
+  </script>
+</body>
+</html>
